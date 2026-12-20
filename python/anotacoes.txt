@@ -1,0 +1,19 @@
+Anotacoes
+
+pip install pyserial
+
+-------------------------------------
+import serial
+
+ser = serial.Serial('COM5', 115200, timeout=1)
+
+with open("dados.txt", "w") as f:
+    while True:
+        line = ser.readline().decode(errors='ignore').strip()
+        if line:
+            print(line)
+            f.write(line + "\n")
+-------------------------------------
+
+Como Configurar VSCode Para Python em 2025 [FÁCIL!]
+https://www.youtube.com/watch?v=tojGZkpP-q4
