@@ -4,7 +4,7 @@
   *
   * UFPA     Universidade Federal do Para
   * FCT      Faculdade de Engenharia da Computacao e Telecomunicaçoes
-  * LASSE    Nucleo de P&D em Telecomunicacoes, Automacaoo e Eletronica
+  * LASSE    Nucleo de P&D em Telecomunicacoes, Automacao e Eletronica
   * Autores: Adalbery Castro e Flavio Leite
   * Data:    31 de outubro de 2026
   *
@@ -12,7 +12,7 @@
   *
   * Codigo para microcontrolador STM32 (G474RE) realizar leitura do acelerometro
   * BMI160 e envio dos dados pela porta serial para que estes possam ser
-  * utilizados para treinamento e/ou e inferencias de modelo de inteligencia
+  * utilizados para treinamento e/ou inferencias de modelo de inteligencia
   * artificial no microcontrolador utilizando biblioteca gerada pelo programa
   * NanoEdgeAI Studio (NEAI), Ferramenta automatizada de aprendizado de maquina (ML)
   * para desenvolvedores STM32.
@@ -25,15 +25,12 @@
   * 1) Captura amostras de aceleracao do sensor BMI160.
   * 2) Pausa a captura e envia sequencia de amostras pela porta serial
   * 3) Retorna ao passo 1)
-  * Obs: Na etaoa (1), as amostras sao capturadas sequencialmente a cada
+  * Obs: Na etapa (1), as amostras sao capturadas sequencialmente a cada
   *      interrupcao gerada pelo acelerometro. Apos atingir um numero
   *      determinado de amostras armazenadas no buffer (sinal), a captura e
   *      suspensa  temporariamente e o conteudo do buffer (sinal) e transmitido
   *      pela porta serial. Concluido o envio, o buffer e preenchido
   *      novamente com novas amostras do acelerometro.
-  *
-  ******************************************************************************
-  *
   *
   ******************************************************************************
   */
@@ -88,8 +85,8 @@
 COM_InitTypeDef BspCOMInit;
 
 /* USER CODE BEGIN PV */
-uint8_t rxData[6];      //Armazena aceleracao. Endereco 0x12 a 0x17 no BMI160
-uint8_t newBuffer  = 1; //0 = input_signal recebe amostras. 1 = input_signal completo e nao recebe amostras
+uint8_t rxData[6];               //Armazena aceleracao. Endereco 0x12 a 0x17 no BMI160
+volatile uint8_t newBuffer  = 1; //0 = input_signal recebe amostras. 1 = input_signal completo e nao recebe amostras
 float   input_signal[SIGNAL_LENGTH * AXIS_NUMBER]; // Buffer para sinal de entrada
 /* USER CODE END PV */
 
@@ -135,7 +132,7 @@ void bmi160Init(void)
 
 
   /* Configuracao acelerometro
-   * ODR = 100Hz, BW = normal
+   * ODR = 1600Hz, BW = normal
    *The data from the sensor are always sampled with a data rate of 6400 Hz for the gyroscope and
    *1600 Hz for the accelerometer. The data are filtered to an output data rate configured in the
    *Register (0x40) ACC_CONF and Register (0x42) GYR_CONF for accelerometer and gyroscope,
@@ -181,7 +178,7 @@ void HAL_I2C_MemRxCpltCallback(I2C_HandleTypeDef *hi2c)
 { static uint16_t contaBuf = 0;   //contador do numero de amostras por buffer
   int16_t ax_raw, ay_raw, az_raw; //dados cru da aceleracao
   float   ax,     ay,     az;     //aceleracao calculada
-  if (hi2c->Instance == I2C1)     //verifica se foi da porta I2C contectada ao acelerometro
+  if (hi2c->Instance == I2C1)     //verifica se foi da porta I2C conectada ao acelerometro
   {	ax_raw  = (int16_t)(rxData[1]<<8 | rxData[0]); //2 registradores de 8 bits formando ax_raw de 16 bits
     ay_raw  = (int16_t)(rxData[3]<<8 | rxData[2]); //2 registradores de 8 bits formando ay_raw de 16 bits
     az_raw  = (int16_t)(rxData[5]<<8 | rxData[4]); //2 registradores de 8 bits formando az_raw de 16 bits
@@ -306,8 +303,8 @@ int main(void)
       { printf("%+.6f ", input_signal[conta]);  //modo: NanoEdge. float
       }
       printf("\r\n"); //envia final de linha, finalizando buffer
+      newBuffer = 0;  //indica que deve realizar nova amostra
     }
-    newBuffer = 0;    //indica que deve realizar nova amostra
   }
   /* USER CODE END 3 */
 }
