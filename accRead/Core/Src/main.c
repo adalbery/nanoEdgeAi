@@ -43,7 +43,7 @@
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
-#include "math.h"
+
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -61,6 +61,7 @@
 #define BMI160_DATA_START       0x12 //endereco 0x12 a 0x17 para o BMI160
 #define BMI160_ADDR             0xD2 //endereco do BMI160. 0x69<<1 = 0xD2
 #define BMI160_CHIP_ID          0x00 //endereco do CHIP ID. Receber 0xD1 do BMI160
+#define BMI160_PMU_STATUS       0x03 //endereco Power Mode Status
 #define BMI160_CMD              0x7E //endereco do registrador de comando. Comandos para o BMI160
 #define BMI160_ACC_CONF         0x40 //endereco de configuracao do acelerometro: taxa de amostragem, filtros e desempenho
 #define BMI160_ACC_RANGE        0x41 //endereco de configuracao da escala de aceleracao g-range
@@ -112,7 +113,10 @@ static void sensorRead(uint8_t reg, uint8_t *buf, uint8_t len)
 
 /* Inicialização do BMI160 */
 void bmi160Init(void)
-{ uint8_t chip_id = 0;
+{ uint8_t chip_id   = 0; //armazena CHIPID lido do BMI160
+  uint8_t bmiStatus = 0; //armazena estado do BMI160
+  uint8_t accMode;       //modo de operacao configurado do acelerometro
+  uint8_t gyrMode;       //modo de operacao configurado do giroscopio
   sensorWrite(BMI160_CMD, BMI160_CMD_SOFTRESET); //Reset
   HAL_Delay(100); //Atraso
 
@@ -160,7 +164,7 @@ void bmi160Init(void)
   sensorWrite(BMI160_ACC_RANGE, 0x03);
   HAL_Delay(5); //Atraso
 
-  //Map Data Ready -> INT1 */
+  //Map Data Ready -> INT1
   sensorWrite(BMI160_INT_MAP_1, 0x80); //0x80 = 1000.0000
   HAL_Delay(5); //Atraso
 
@@ -168,9 +172,25 @@ void bmi160Init(void)
   sensorWrite(BMI160_INT_OUT_CTRL, 0x0A); // 0x0A= 0000.1010
   HAL_Delay(5); //Atraso
 
-  //Enable Data Ready interrupt */
+  //Enable Data Ready interrupt
   sensorWrite(BMI160_INT_EN_1, 0x10); //0x10 = 0001.0000
   HAL_Delay(5); //Atraso
+
+  //verifica status do BMI160
+  sensorRead(BMI160_PMU_STATUS, &bmiStatus, 1); //ler registrador de status do BMI160
+  accMode = (bmiStatus >> 4) & 0x03; //modo de operacao configurado do acelerometro
+  gyrMode = (bmiStatus >> 2) & 0x03; //modo de operacao configurado do giroscopio
+  printf("eixos    = %d.   amostras = %d.\r\n",AXIS_NUMBER, SIGNAL_LENGTH); //numero de eixos e numero de amostras
+  printf("acc_mode = 0x%02X (Esperado 0x01).\r\n",accMode); //modo do acelerometro
+  printf("gyr_mode = 0x%02X (Esperado 0x00).\r\n",gyrMode); //modo do giroscopio
+  if ((accMode == 0x01) && (gyrMode == 0x00))
+  { printf("Acelerometro NORMAL e Giroscopio SUSPEND.\r\n");
+  }
+  else
+  { printf("Falha na inicializacao do BMI160.\r\n");
+	Error_Handler();
+  }
+  HAL_Delay(10); //Atraso
 }
 
 //Tratamento de interrupcao de leitura do barramento I2C
@@ -197,12 +217,6 @@ void HAL_I2C_MemRxCpltCallback(I2C_HandleTypeDef *hi2c)
     if (contaBuf >= SIGNAL_LENGTH) //verifica se atingiu o numero de amostras armazenadas de um buffer
     { newBuffer = 1;               //indica novo buffer disponivel e nao pegar novas amostras em HAL_GPIO_EXTI_Callback
       contaBuf  = 0;               //inicia contador de amostras do buffer
-    }
-
-    //descarta buffer com amostra com valor acima de 1.9. Fora do esperado. Possivel falha na leitura do acelerometro
-    if ((fabsf(ax) >= 1.9) || (fabsf(ay) >= 1.9) || (fabsf(az) >= 1.9))
-    { newBuffer = 0; //indica que deve realizar nova amostra
-      contaBuf  = 0; //inicia contador de amostras do buffer
     }
   }
 }
@@ -270,23 +284,10 @@ int main(void)
 
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
-  uint8_t  bmiStatus;         //armazena estado do BMI160
-  uint8_t  accMode;           //modo de operacao configurado do acelerometro
-  uint8_t  gyrMode;           //modo de operacao configurado do giroscopio
   uint16_t conta;             //contador geral
 
   //inicializa e verifica status do BMI160
   bmi160Init();   //inicializa BMI160
-  HAL_Delay(500); //atraso
-  sensorRead(0x03, &bmiStatus, 1);   //ler registrador de status do BMI160
-  accMode = (bmiStatus >> 4) & 0x03; //modo de operacao configurado do acelerometro
-  gyrMode = (bmiStatus >> 2) & 0x03; //modo de operacao configurado do giroscopio
-  printf("eixos    = %d.   amostras = %d.\r\n",AXIS_NUMBER, SIGNAL_LENGTH); //numero de eixos e numero de amostras
-  printf("acc_mode = 0x%02X (Esperado 0x01).\r\n",accMode); //modo do acelerometro
-  printf("gyr_mode = 0x%02X (Esperado 0x00).\r\n",gyrMode); //modo do giroscopio
-  if ((accMode == 0x01) && (gyrMode == 0x00))
-  { printf("Acelerometro NORMAL e Giroscopio SUSPEND.\r\n");
-  }
 
   //captura dos dados
   printf("Pressione o botao azul para iniciar a captura e envio dos dados.\r\n"); //envia mensagem
@@ -367,6 +368,7 @@ void Error_Handler(void)
 {
   /* USER CODE BEGIN Error_Handler_Debug */
   /* User can add his own implementation to report the HAL error return state */
+  printf("Error_Handler: programa interrompido. Reinicie o dispositivo.\r\n");
   __disable_irq();
   while (1)
   {
